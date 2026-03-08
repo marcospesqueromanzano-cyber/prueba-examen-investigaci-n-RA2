@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Facturas</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <div class="app-wrapper">
+
+    <!-- ── Sidebar steps ── -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="8" fill="#2980b9"/>
+          <path d="M8 10h16M8 16h10M8 22h12" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span>FacturApp</span>
+      </div>
+      <nav class="steps-nav">
+        <button class="step-btn active" data-step="1">
+          <span class="step-num">1</span>
+          <span class="step-label">Tu empresa</span>
+        </button>
+        <button class="step-btn" data-step="2">
+          <span class="step-num">2</span>
+          <span class="step-label">Cliente</span>
+        </button>
+        <button class="step-btn" data-step="3">
+          <span class="step-num">3</span>
+          <span class="step-label">Datos factura</span>
+        </button>
+        <button class="step-btn" data-step="4">
+          <span class="step-num">4</span>
+          <span class="step-label">Productos / Servicios</span>
+        </button>
+        <button class="step-btn" data-step="5">
+          <span class="step-num">5</span>
+          <span class="step-label">Impuestos y notas</span>
+        </button>
+        <button class="step-btn" data-step="6">
+          <span class="step-num">6</span>
+          <span class="step-label">Generar factura</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- ── Main content ── -->
+    <main class="main-content">
+
+      <!-- STEP 1 – Company -->
+      <section class="step-section active" id="step-1">
+        <h2 class="step-title">Tu empresa</h2>
+        <p class="step-desc">Información que aparecerá como emisor en la factura.</p>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="company_name">Nombre de la empresa / Autónomo <span class="req">*</span></label>
+            <input type="text" id="company_name" placeholder="Ej. Diseños García S.L." required />
+          </div>
+          <div class="field full">
+            <label for="company_address">Dirección</label>
+            <input type="text" id="company_address" placeholder="Calle Mayor 10, 2º" />
+          </div>
+          <div class="field">
+            <label for="company_city">Ciudad / Código postal</label>
+            <input type="text" id="company_city" placeholder="28001 Madrid" />
+          </div>
+          <div class="field">
+            <label for="company_tax_id">CIF / NIF</label>
+            <input type="text" id="company_tax_id" placeholder="B-12345678" />
+          </div>
+          <div class="field">
+            <label for="company_email">Email</label>
+            <input type="email" id="company_email" placeholder="empresa@ejemplo.com" />
+          </div>
+          <div class="field">
+            <label for="company_phone">Teléfono</label>
+            <input type="tel" id="company_phone" placeholder="+34 600 000 000" />
+          </div>
+        </div>
+        <div class="step-nav">
+          <span></span>
+          <button class="btn btn-primary" onclick="goTo(2)">Siguiente →</button>
+        </div>
+      </section>
+
+      <!-- STEP 2 – Client -->
+      <section class="step-section" id="step-2">
+        <h2 class="step-title">Datos del cliente</h2>
+        <p class="step-desc">¿A quién vas a facturar?</p>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="client_name">Nombre / Empresa del cliente <span class="req">*</span></label>
+            <input type="text" id="client_name" placeholder="Ej. Construcciones López S.A." required />
+          </div>
+          <div class="field full">
+            <label for="client_address">Dirección</label>
+            <input type="text" id="client_address" placeholder="Avenida de la Paz 55" />
+          </div>
+          <div class="field">
+            <label for="client_city">Ciudad / Código postal</label>
+            <input type="text" id="client_city" placeholder="08001 Barcelona" />
+          </div>
+          <div class="field">
+            <label for="client_tax_id">CIF / NIF del cliente</label>
+            <input type="text" id="client_tax_id" placeholder="A-87654321" />
+          </div>
+          <div class="field full">
+            <label for="client_email">Email del cliente</label>
+            <input type="email" id="client_email" placeholder="cliente@empresa.com" />
+          </div>
+        </div>
+        <div class="step-nav">
+          <button class="btn btn-secondary" onclick="goTo(1)">← Anterior</button>
+          <button class="btn btn-primary" onclick="goTo(3)">Siguiente →</button>
+        </div>
+      </section>
+
+      <!-- STEP 3 – Invoice details -->
+      <section class="step-section" id="step-3">
+        <h2 class="step-title">Datos de la factura</h2>
+        <p class="step-desc">Número, fechas y moneda.</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="invoice_number">Número de factura <span class="req">*</span></label>
+            <input type="text" id="invoice_number" placeholder="FAC-2024-001" required />
+          </div>
+          <div class="field">
+            <label for="currency">Moneda</label>
+            <select id="currency">
+              <option value="€" selected>Euro (€)</option>
+              <option value="$">Dólar USD ($)</option>
+              <option value="£">Libra (£)</option>
+              <option value="CHF">Franco suizo (CHF)</option>
+              <option value="MXN">Peso mexicano (MXN)</option>
+              <option value="ARS">Peso argentino (ARS)</option>
+              <option value="COP">Peso colombiano (COP)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="issue_date">Fecha de emisión <span class="req">*</span></label>
+            <input type="date" id="issue_date" required />
+          </div>
+          <div class="field">
+            <label for="due_date">Fecha de vencimiento</label>
+            <input type="date" id="due_date" />
+          </div>
+        </div>
+        <div class="step-nav">
+          <button class="btn btn-secondary" onclick="goTo(2)">← Anterior</button>
+          <button class="btn btn-primary" onclick="goTo(4)">Siguiente →</button>
+        </div>
+      </section>
+
+      <!-- STEP 4 – Items -->
+      <section class="step-section" id="step-4">
+        <h2 class="step-title">Productos / Servicios</h2>
+        <p class="step-desc">Añade los conceptos a facturar.</p>
+
+        <div class="items-container" id="items-container">
+          <!-- Items added dynamically -->
+        </div>
+
+        <button class="btn btn-add-item" onclick="addItem()">+ Añadir concepto</button>
+
+        <div class="subtotal-preview">
+          <span>Subtotal estimado:</span>
+          <strong id="subtotal-preview">0,00 €</strong>
+        </div>
+
+        <div class="step-nav">
+          <button class="btn btn-secondary" onclick="goTo(3)">← Anterior</button>
+          <button class="btn btn-primary" onclick="goTo(5)">Siguiente →</button>
+        </div>
+      </section>
+
+      <!-- STEP 5 – Tax & Notes -->
+      <section class="step-section" id="step-5">
+        <h2 class="step-title">Impuestos, descuento y notas</h2>
+        <p class="step-desc">Configura el IVA, descuentos y condiciones de pago.</p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="tax_rate">IVA (%)</label>
+            <input type="number" id="tax_rate" value="21" min="0" max="100" step="0.5" />
+          </div>
+          <div class="field">
+            <label for="discount">Descuento global (%)</label>
+            <input type="number" id="discount" value="0" min="0" max="100" step="0.5" />
+          </div>
+          <div class="field">
+            <label for="payment_method">Forma de pago</label>
+            <select id="payment_method">
+              <option value="">Seleccionar...</option>
+              <option value="Transferencia bancaria">Transferencia bancaria</option>
+              <option value="Tarjeta de crédito">Tarjeta de crédito</option>
+              <option value="PayPal">PayPal</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Domiciliación bancaria">Domiciliación bancaria</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bank_account">IBAN / Cuenta bancaria</label>
+            <input type="text" id="bank_account" placeholder="ES00 0000 0000 0000 0000 0000" />
+          </div>
+          <div class="field full">
+            <label for="notes">Notas / Observaciones</label>
+            <textarea id="notes" rows="3" placeholder="Condiciones, agradecimientos, términos legales..."></textarea>
+          </div>
+        </div>
+
+        <!-- Totals summary -->
+        <div class="totals-box" id="totals-box">
+          <div class="totals-row"><span>Subtotal</span><span id="sum-subtotal">0,00 €</span></div>
+          <div class="totals-row discount-row hidden"><span id="sum-discount-label">Descuento (0%)</span><span id="sum-discount">- 0,00 €</span></div>
+          <div class="totals-row discount-row hidden"><span>Base imponible</span><span id="sum-taxable">0,00 €</span></div>
+          <div class="totals-row"><span id="sum-tax-label">IVA (21%)</span><span id="sum-tax">0,00 €</span></div>
+          <div class="totals-row total-row"><span>TOTAL</span><span id="sum-total">0,00 €</span></div>
+        </div>
+
+        <div class="step-nav">
+          <button class="btn btn-secondary" onclick="goTo(4)">← Anterior</button>
+          <button class="btn btn-primary" onclick="goTo(6)">Revisar →</button>
+        </div>
+      </section>
+
+      <!-- STEP 6 – Generate -->
+      <section class="step-section" id="step-6">
+        <h2 class="step-title">Generar factura</h2>
+        <p class="step-desc">Revisa el resumen y descarga tus archivos.</p>
+
+        <div class="summary-card" id="summary-card">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="generate-actions">
+          <button class="btn btn-generate" id="btn-generate" onclick="generateInvoice()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14,2 14,8 20,8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            Generar PDF y DOCX
+          </button>
+        </div>
+
+        <div class="download-section hidden" id="download-section">
+          <h3>Descarga tus archivos</h3>
+          <div class="download-buttons">
+            <a class="btn btn-download pdf" id="download-pdf" href="#" download>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14,2 14,8 20,8"/>
+              </svg>
+              Descargar PDF
+            </a>
+            <a class="btn btn-download docx" id="download-docx" href="#" download>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14,2 14,8 20,8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="12" y2="17"/>
+              </svg>
+              Descargar DOCX
+            </a>
+          </div>
+          <button class="btn btn-secondary" onclick="resetForm()" style="margin-top:1rem">Nueva factura</button>
+        </div>
+
+        <div class="error-msg hidden" id="error-msg"></div>
+
+        <div class="step-nav">
+          <button class="btn btn-secondary" onclick="goTo(5)">← Anterior</button>
+          <span></span>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
