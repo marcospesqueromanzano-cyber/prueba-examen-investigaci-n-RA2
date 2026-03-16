@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthUser } from "@/lib/auth/session";
 import { getLevelFromTotalXP } from "@/lib/game-engine/level-system";
 import { calculateXPReward } from "@/lib/game-engine/xp-calculator";
 import { calculateNewStreak } from "@/lib/game-engine/streak-tracker";
@@ -9,8 +9,7 @@ import type { ApiResponse, CompleteQuestResponse } from "@/types";
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     if (!user) return NextResponse.json<ApiResponse>({ success: false, error: "Unauthorized" }, { status: 401 });
 
     const { questId } = await request.json() as { questId: string };
@@ -27,18 +26,14 @@ export async function POST(request: NextRequest) {
     });
     if (!dbUser) return NextResponse.json<ApiResponse>({ success: false, error: "User not found" }, { status: 404 });
 
-    // Calculate streak
     const { newStreak } = calculateNewStreak(dbUser.lastActiveDate, dbUser.currentStreak);
-
-    // Calculate XP with streak multiplier
     const { xp: xpGained, streakBonus, multiplier } = calculateXPReward(quest.xpReward, newStreak);
 
-    const oldLevel = dbUser.level;
+    const oldLevel   = dbUser.level;
     const newTotalXP = dbUser.totalXP + xpGained;
-    const levelInfo = getLevelFromTotalXP(newTotalXP);
-    const leveledUp = levelInfo.level > oldLevel;
+    const levelInfo  = getLevelFromTotalXP(newTotalXP);
+    const leveledUp  = levelInfo.level > oldLevel;
 
-    // Category stat increment
     const categoryStatMap: Record<string, string> = {
       FITNESS:  "statFitness",
       MIND:     "statMind",
@@ -49,13 +44,11 @@ export async function POST(request: NextRequest) {
     };
     const statField = categoryStatMap[quest.category];
 
-    // Update quest as completed
     await prisma.quest.update({
       where: { id: questId },
       data: { status: "COMPLETED", completedAt: new Date(), streakBonus },
     });
 
-    // Update user stats
     await prisma.user.update({
       where: { id: user.id },
       data: {
@@ -69,27 +62,18 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Check achievements
     const completedQuests = await prisma.quest.count({
       where: { userId: user.id, status: "COMPLETED" },
     });
 
-    const categoryCompletions: Record<string, number> = {};
     const catCounts = await prisma.quest.groupBy({
       by: ["category"],
       where: { userId: user.id, status: "COMPLETED" },
       _count: { category: true },
     });
-    for (const row of catCounts) {
-      categoryCompletions[row.category] = row._count.category;
-    }
+    const categoryCompletions: Record<string, number> = {};
+    for (const row of catCounts) categoryCompletions[row.category] = row._count.category;
 
-    const unlockedCodes = new Set(dbUser.achievements.map((ua) => {
-      // We need to get achievement codes — fetch them
-      return ua.achievementId;
-    }));
-
-    // Re-fetch with achievement codes
     const userAchievementsWithCodes = await prisma.userAchievement.findMany({
       where: { userId: user.id },
       include: { achievement: true },
@@ -105,19 +89,12 @@ export async function POST(request: NextRequest) {
     for (const def of newlyUnlocked) {
       const achievement = await prisma.achievement.findUnique({ where: { code: def.code } });
       if (achievement) {
-        await prisma.userAchievement.create({
-          data: { userId: user.id, achievementId: achievement.id },
-        });
-        // Add xpBonus if any
+        await prisma.userAchievement.create({ data: { userId: user.id, achievementId: achievement.id } });
         if (achievement.xpBonus > 0) {
-          const bonusLevelInfo = getLevelFromTotalXP(newTotalXP + achievement.xpBonus);
+          const bonusLevel = getLevelFromTotalXP(newTotalXP + achievement.xpBonus);
           await prisma.user.update({
             where: { id: user.id },
-            data: {
-              totalXP:        { increment: achievement.xpBonus },
-              level:          bonusLevelInfo.level,
-              currentLevelXP: bonusLevelInfo.currentXP,
-            },
+            data: { totalXP: { increment: achievement.xpBonus }, level: bonusLevel.level, currentLevelXP: bonusLevel.currentXP },
           });
         }
         newAchievements.push(achievement);
@@ -125,14 +102,8 @@ export async function POST(request: NextRequest) {
     }
 
     const response: CompleteQuestResponse = {
-      success:         true,
-      xpGained,
-      newTotalXP,
-      leveledUp,
-      newLevel:        levelInfo.level,
-      streakBonus,
-      multiplier,
-      newAchievements,
+      success: true, xpGained, newTotalXP, leveledUp,
+      newLevel: levelInfo.level, streakBonus, multiplier, newAchievements,
     };
 
     return NextResponse.json<ApiResponse<CompleteQuestResponse>>({ success: true, data: response });

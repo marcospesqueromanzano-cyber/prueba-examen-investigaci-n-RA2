@@ -1,7 +1,8 @@
 {
   "name": "lifequest",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,14 +12,23 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+
+    "electron:dev": "DESKTOP_MODE=true DATABASE_URL=file:./dev.db DATABASE_PROVIDER=sqlite npm run build && electron .",
+
+    "desktop:build": "cross-env DESKTOP_MODE=true DATABASE_PROVIDER=sqlite DATABASE_URL=file:./lifequest.db next build",
+    "desktop:pack": "npm run desktop:build && electron-builder --dir",
+    "desktop:dist": "npm run desktop:build && electron-builder",
+    "desktop:win": "npm run desktop:build && electron-builder --win --x64"
   },
   "dependencies": {
     "@prisma/client": "^5.8.0",
     "@supabase/ssr": "^0.1.0",
     "@supabase/supabase-js": "^2.39.0",
+    "bcryptjs": "^2.4.3",
     "framer-motion": "^11.0.0",
     "howler": "^2.2.4",
+    "jose": "^5.2.0",
     "next": "14.1.0",
     "react": "^18",
     "react-dom": "^18",
@@ -27,11 +37,15 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
     "@types/howler": "^2.2.11",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "autoprefixer": "^10.0.1",
+    "cross-env": "^7.0.3",
+    "electron": "^29.0.0",
+    "electron-builder": "^24.9.0",
     "eslint": "^8",
     "eslint-config-next": "14.1.0",
     "postcss": "^8",
@@ -39,5 +53,65 @@
     "tailwindcss": "^3.3.0",
     "tsx": "^4.7.0",
     "typescript": "^5"
+  },
+  "build": {
+    "appId": "com.lifequest.app",
+    "productName": "LifeQuest",
+    "copyright": "Copyright © 2025 LifeQuest",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "electron/**/*",
+      ".next/standalone/**/*",
+      ".next/static/**/*",
+      "public/**/*",
+      "prisma/schema.prisma",
+      "node_modules/.prisma/**/*",
+      "node_modules/@prisma/client/**/*",
+      "node_modules/better-sqlite3/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": ".next/static",
+        "to": ".next/standalone/.next/static",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "public",
+        "to": ".next/standalone/public",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "public/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "public/icon.ico",
+      "uninstallerIcon": "public/icon.ico",
+      "installerHeaderIcon": "public/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LifeQuest"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.games",
+      "icon": "public/icon.icns"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*"
+    ]
   }
 }

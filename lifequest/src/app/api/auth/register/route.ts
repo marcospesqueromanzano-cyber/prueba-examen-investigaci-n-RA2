@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import type { ApiResponse } from "@/types";
 
@@ -30,6 +29,42 @@ export async function POST(request: NextRequest) {
       return NextResponse.json<ApiResponse>({ success: false, error: `This ${field} is already taken` }, { status: 409 });
     }
 
+    const isDesktop = process.env.DESKTOP_MODE === "true";
+
+    if (isDesktop) {
+      // Desktop mode: hash password locally, store in DB, auto-login
+      const bcrypt = await import("bcryptjs");
+      const { signToken } = await import("@/lib/auth/local");
+      const { cookies } = await import("next/headers");
+
+      const passwordHash = await bcrypt.hash(password, 12);
+      const userId = crypto.randomUUID();
+
+      await (prisma.user as unknown as { create: (args: unknown) => Promise<unknown> }).create({
+        data: {
+          id:           userId,
+          email,
+          username:     username.toLowerCase(),
+          displayName,
+          avatarUrl:    avatarUrl ?? null,
+          passwordHash,
+        },
+      });
+
+      const token = await signToken({ userId, email });
+      const cookieStore = await cookies();
+      cookieStore.set("lq_session", token, {
+        httpOnly: true,
+        sameSite: "strict",
+        maxAge:   60 * 60 * 24 * 30,
+        path:     "/",
+      });
+
+      return NextResponse.json<ApiResponse>({ success: true, data: { userId } }, { status: 201 });
+    }
+
+    // Web mode: use Supabase
+    const { createClient } = await import("@/lib/supabase/server");
     const supabase = await createClient();
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,

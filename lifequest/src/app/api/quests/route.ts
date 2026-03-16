@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthUser } from "@/lib/auth/session";
 import { clampXP } from "@/lib/game-engine/xp-calculator";
 import type { CreateQuestInput, ApiResponse } from "@/types";
 import type { Quest } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     if (!user) return NextResponse.json<ApiResponse>({ success: false, error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
@@ -28,8 +27,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     if (!user) return NextResponse.json<ApiResponse>({ success: false, error: "Unauthorized" }, { status: 401 });
 
     const body: CreateQuestInput = await request.json();
@@ -43,15 +41,15 @@ export async function POST(request: NextRequest) {
 
     const quest = await prisma.quest.create({
       data: {
-        userId:       user.id,
-        title:        title.trim(),
-        description:  description?.trim(),
+        userId:        user.id,
+        title:         title.trim(),
+        description:   description?.trim(),
         category,
         difficulty,
-        xpReward:     clampedXP,
-        isRecurring:  isRecurring ?? false,
+        xpReward:      clampedXP,
+        isRecurring:   isRecurring ?? false,
         recurringType: isRecurring ? recurringType : null,
-        dueDate:      dueDate ? new Date(dueDate) : null,
+        dueDate:       dueDate ? new Date(dueDate) : null,
       },
     });
 

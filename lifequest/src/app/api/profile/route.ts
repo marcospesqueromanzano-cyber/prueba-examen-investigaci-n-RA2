@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthUser } from "@/lib/auth/session";
 import type { ApiResponse, PlayerProfile } from "@/types";
 
 export async function GET() {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     if (!user) return NextResponse.json<ApiResponse>({ success: false, error: "Unauthorized" }, { status: 401 });
 
     const profile = await prisma.user.findUnique({
@@ -28,24 +27,20 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getAuthUser();
     if (!user) return NextResponse.json<ApiResponse>({ success: false, error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json() as Partial<{
-      displayName: string;
-      bio: string;
-      avatarUrl: string;
-      soundEnabled: boolean;
-      profilePublic: boolean;
+      displayName: string; bio: string; avatarUrl: string;
+      soundEnabled: boolean; profilePublic: boolean;
     }>;
 
     const updated = await prisma.user.update({
       where: { id: user.id },
       data: {
-        ...(body.displayName !== undefined && { displayName: body.displayName }),
-        ...(body.bio !== undefined && { bio: body.bio }),
-        ...(body.avatarUrl !== undefined && { avatarUrl: body.avatarUrl }),
+        ...(body.displayName  !== undefined && { displayName:  body.displayName }),
+        ...(body.bio          !== undefined && { bio:          body.bio }),
+        ...(body.avatarUrl    !== undefined && { avatarUrl:    body.avatarUrl }),
         ...(body.soundEnabled !== undefined && { soundEnabled: body.soundEnabled }),
         ...(body.profilePublic !== undefined && { profilePublic: body.profilePublic }),
       },

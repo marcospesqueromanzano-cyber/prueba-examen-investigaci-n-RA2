@@ -7,8 +7,9 @@ import { XPBar } from "@/components/game/XPBar";
 import { DailyStreakCounter } from "@/components/game/DailyStreakCounter";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useGameStore } from "@/stores/gameStore";
-import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+
+declare global { interface Window { desktop?: { isDesktop: boolean } } }
 
 export function TopBar() {
   const { player, levelInfo, rankInfo } = usePlayer();
@@ -18,8 +19,13 @@ export function TopBar() {
   const router = useRouter();
 
   const handleLogout = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    if (typeof window !== "undefined" && window.desktop?.isDesktop) {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } else {
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    }
     router.push("/auth/login");
   };
 

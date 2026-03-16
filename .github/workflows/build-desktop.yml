@@ -1,0 +1,137 @@
+name: Build Desktop App (.exe)
+
+on:
+  push:
+    tags:
+      - "v*"           # Trigger on version tags: git tag v1.0.0 && git push --tags
+  workflow_dispatch:   # Also allow manual trigger from GitHub Actions tab
+
+jobs:
+  build-windows:
+    name: Build Windows .exe
+    runs-on: windows-latest
+
+    steps:
+      # ── 1. Checkout code ───────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Set up Node.js ──────────────────────────────────────────────────
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: lifequest/package-lock.json
+
+      # ── 3. Install dependencies ────────────────────────────────────────────
+      - name: Install dependencies
+        working-directory: lifequest
+        run: npm ci --legacy-peer-deps
+
+      # ── 4. Generate Prisma client for SQLite ──────────────────────────────
+      - name: Generate Prisma Client (SQLite)
+        working-directory: lifequest
+        env:
+          DATABASE_PROVIDER: sqlite
+          DATABASE_URL: "file:./lifequest.db"
+        run: npx prisma generate
+
+      # ── 5. Build Next.js in standalone + desktop mode ─────────────────────
+      - name: Build Next.js (standalone)
+        working-directory: lifequest
+        env:
+          DESKTOP_MODE: "true"
+          DATABASE_PROVIDER: sqlite
+          DATABASE_URL: "file:./lifequest.db"
+          JWT_SECRET: "lifequest-build-secret"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npx next build
+
+      # ── 6. Copy static files into standalone (required by Next.js) ────────
+      - name: Copy static assets into standalone
+        working-directory: lifequest
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse -Force ".next/static" ".next/standalone/.next/static"
+          Copy-Item -Recurse -Force "public" ".next/standalone/public"
+
+      # ── 7. Create a placeholder SQLite DB so Prisma can push schema ────────
+      - name: Initialize SQLite database schema
+        working-directory: lifequest
+        env:
+          DATABASE_PROVIDER: sqlite
+          DATABASE_URL: "file:./lifequest-template.db"
+        run: |
+          npx prisma db push --skip-generate
+          npx tsx prisma/seed.ts
+        continue-on-error: true
+
+      # ── 8. Package with electron-builder → NSIS installer (.exe) ──────────
+      - name: Build Windows installer
+        working-directory: lifequest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DESKTOP_MODE: "true"
+        run: npx electron-builder --win --x64 --publish never
+
+      # ── 9. Upload the .exe as a build artifact ────────────────────────────
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeQuest-Windows-Setup
+          path: |
+            lifequest/dist-electron/*.exe
+            lifequest/dist-electron/*.yml
+          if-no-files-found: warn
+          retention-days: 30
+
+  # ── Create GitHub Release with the .exe attached ──────────────────────────
+  release:
+    name: Create GitHub Release
+    needs: build-windows
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: LifeQuest-Windows-Setup
+          path: ./release-files
+
+      - name: List release files
+        run: ls -la ./release-files/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "LifeQuest ${{ github.ref_name }}"
+          body: |
+            ## LifeQuest ${{ github.ref_name }} — Instalador de Windows
+
+            ### Descarga e instalación
+            1. Descarga **LifeQuest-Setup-${{ github.ref_name }}.exe** (abajo)
+            2. Ejecuta el instalador
+            3. LifeQuest se instalará y creará un acceso directo en el escritorio
+            4. ¡Crea tu personaje y empieza tu aventura!
+
+            ### Características
+            - ✅ Funciona completamente **sin internet** (base de datos local SQLite)
+            - ✅ Datos guardados en tu ordenador
+            - ✅ Sistema de niveles infinito, rachas, logros
+            - ✅ Misiones personalizadas con 6 categorías y 6 dificultades
+
+            ### Nota
+            Windows puede mostrar un aviso de seguridad la primera vez (app sin firma de código).
+            Haz clic en "Más información" → "Ejecutar de todas formas" para continuar.
+          files: |
+            ./release-files/*.exe
+          draft: false
+          prerelease: false
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
