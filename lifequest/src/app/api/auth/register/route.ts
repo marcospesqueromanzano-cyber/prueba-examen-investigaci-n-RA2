@@ -40,7 +40,9 @@ export async function POST(request: NextRequest) {
       const passwordHash = await bcrypt.hash(password, 12);
       const userId = crypto.randomUUID();
 
-      await (prisma.user as unknown as { create: (args: unknown) => Promise<unknown> }).create({
+      // passwordHash is defined in schema.prisma — requires `prisma generate` to be in types
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (prisma.user.create as any)({
         data: {
           id:           userId,
           email,

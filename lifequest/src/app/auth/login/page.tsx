@@ -7,10 +7,6 @@ import { motion } from "framer-motion";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 
-declare global {
-  interface Window { desktop?: { isDesktop: boolean } }
-}
-
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,29 +14,25 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  const isDesktop = typeof window !== "undefined" && window.desktop?.isDesktop;
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      if (isDesktop) {
-        // Desktop: local JWT auth
-        const res = await fetch("/api/auth/login", {
-          method:  "POST",
-          headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({ email, password }),
-        });
-        const json = await res.json() as { success: boolean; error?: string };
-        if (!json.success) { setError(json.error ?? "Credenciales incorrectas"); return; }
-      } else {
-        // Web: Supabase
-        const { createClient } = await import("@/lib/supabase/client");
-        const supabase = createClient();
-        const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
-        if (authError) { setError("Email o contraseña incorrectos"); return; }
+      // Always call the API — the server decides the auth mode (local or Supabase)
+      // based on DESKTOP_MODE env var and whether the user has a passwordHash
+      const res = await fetch("/api/auth/login", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ email, password }),
+      });
+
+      const json = await res.json() as { success: boolean; error?: string };
+
+      if (!json.success) {
+        setError(json.error ?? "Email o contraseña incorrectos");
+        return;
       }
 
       router.push("/game/dashboard");
@@ -66,21 +58,36 @@ export default function LoginPage() {
               <span className="text-gaming-secondary">QUEST</span>
             </h1>
           </Link>
-          <p className="text-gaming-muted font-body text-sm">
-            {isDesktop ? "Modo escritorio — sin internet" : "Continúa tu aventura"}
-          </p>
+          <p className="text-gaming-muted font-body text-sm">Continúa tu aventura</p>
         </div>
 
         <div className="bg-gaming-card border border-gaming-border rounded-2xl p-6">
           <form onSubmit={handleLogin} className="space-y-4">
-            <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              placeholder="aventurero@email.com" required autoComplete="email" />
-            <Input label="Contraseña" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••" required autoComplete="current-password" />
+            <Input
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="aventurero@email.com"
+              required
+              autoComplete="email"
+            />
+            <Input
+              label="Contraseña"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+              autoComplete="current-password"
+            />
 
             {error && (
-              <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                className="text-xs text-gaming-danger bg-gaming-danger/10 border border-gaming-danger/20 rounded-lg px-3 py-2">
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-xs text-gaming-danger bg-gaming-danger/10 border border-gaming-danger/20 rounded-lg px-3 py-2"
+              >
                 {error}
               </motion.p>
             )}
