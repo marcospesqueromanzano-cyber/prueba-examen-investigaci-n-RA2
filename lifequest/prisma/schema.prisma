@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  username     String   @unique
+  displayName  String
+  avatarUrl    String?
+  bio          String?  @default("")
+
+  // Game stats
+  totalXP        Int @default(0)
+  level          Int @default(1)
+  currentLevelXP Int @default(0)
+
+  // Streaks
+  currentStreak  Int       @default(0)
+  longestStreak  Int       @default(0)
+  lastActiveDate DateTime?
+
+  // Category stats (radar chart)
+  statFitness  Int @default(0)
+  statMind     Int @default(0)
+  statSocial   Int @default(0)
+  statCareer   Int @default(0)
+  statCreative Int @default(0)
+  statWellness Int @default(0)
+
+  // Settings
+  soundEnabled   Boolean @default(true)
+  profilePublic  Boolean @default(true)
+
+  // Relations
+  quests       Quest[]
+  achievements UserAchievement[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Quest {
+  id          String          @id @default(uuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String?
+  category    QuestCategory
+  difficulty  QuestDifficulty
+  xpReward    Int
+
+  isRecurring   Boolean       @default(false)
+  recurringType RecurringType?
+
+  status      QuestStatus @default(ACTIVE)
+  completedAt DateTime?
+  dueDate     DateTime?
+
+  streakBonus Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Achievement {
+  id          String            @id @default(uuid())
+  code        String            @unique
+  name        String
+  description String
+  iconEmoji   String
+  xpBonus     Int               @default(0)
+  condition   Json
+  rarity      AchievementRarity
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  unlockedAt    DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+}
+
+enum QuestCategory {
+  FITNESS
+  MIND
+  SOCIAL
+  CAREER
+  CREATIVE
+  WELLNESS
+}
+
+enum QuestDifficulty {
+  TRIVIAL
+  EASY
+  MEDIUM
+  HARD
+  EPIC
+  LEGENDARY
+}
+
+enum QuestStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+  ARCHIVED
+}
+
+enum RecurringType {
+  DAILY
+  WEEKLY
+  CUSTOM
+}
+
+enum AchievementRarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
